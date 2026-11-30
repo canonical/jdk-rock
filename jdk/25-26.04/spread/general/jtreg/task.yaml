@@ -1,0 +1,8 @@
+summary: validate jdk tests
+
+restore: |
+  docker image rm -f jtreg
+execute: |
+  docker build -t jtreg .
+  docker run --rm jtreg exec cd /openjdk/src && jtreg -conc:4 -agentvm test/jdk/java/awt test/jdk/javax/swing
+  docker image rm -f jtreg
