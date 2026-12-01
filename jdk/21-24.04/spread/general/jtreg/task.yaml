@@ -5,5 +5,5 @@ restore: |
 execute: |
   docker build -t jtreg .
   docker run jtreg exec java --version | grep -q "${VERSION}"
-  docker run jtreg exec cd /openjdk/src && jtreg -conc:2 -agentvm test/jdk/java/awt test/jdk/javax/swing
+  docker run jtreg exec sh -c "cd /openjdk/src && jtreg -agentvm -w:/tmp/JTwork -r:/tmp/JTreport test/jdk/java/awt test/jdk/javax/swing"
   docker image rm -f jtreg
