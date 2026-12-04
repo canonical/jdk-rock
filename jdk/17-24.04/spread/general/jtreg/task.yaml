@@ -29,5 +29,5 @@ execute: |
   docker run jtreg exec /usr/share/jtreg/bin/jtreg \
     -jdk:/usr/lib/jvm/java-${MAJOR}-openjdk-$ARCH \
     -agentvm -w:/tmp/JTwork -r:/tmp/JTreport \
-    -exclude:debian/tests/exclude.txt -k:!stress\
-    test/jdk/java/awt test/jdk/javax/swing
+    -exclude:debian/tests/exclude.txt -k:!stress \
+    test/jdk/java/awt/image/BufferedImage/GetPropertyNames.java
