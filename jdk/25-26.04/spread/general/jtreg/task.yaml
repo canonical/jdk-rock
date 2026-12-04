@@ -31,3 +31,4 @@ execute: |
     -agentvm -w:/tmp/JTwork -r:/tmp/JTreport \
     -exclude:debian/tests/exclude.txt -k:!stress \
     test/jdk/java/awt/image/BufferedImage/GetPropertyNames.java
+  docker run jtreg exec sh -c "! grep -Evq ' (Failed|Error)\.' /tmp/JTreport/text/summary.txt"
