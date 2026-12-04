@@ -12,7 +12,7 @@ execute: |
   sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
 
   # Ensure that we have our contents to be copied
-  sudo apt-get update && sudo apt-get install --yes jtreg7 dpkg-dev
+  sudo apt-get update && sudo apt-get install --yes --no-install-recommends jtreg7 dpkg-dev
   sudo apt-get source -d openjdk-${MAJOR} && dpkg-source -x openjdk-${MAJOR}_*.dsc ./openjdk-${MAJOR}
 
   # Copy across our contents to be used
@@ -20,12 +20,14 @@ execute: |
   cp -av /usr/share/java release/usr/share
   cp -av /usr/share/jtreg release/usr/share
 
+  # Generate the problems list to be used
+  (cd openjdk-${MAJOR} && bash debian/tests/write-problems.sh debian/tests/exclude.txt test/jdk)
+
   # Actually build the docker image to be used and execute
   docker build --build-arg MAJOR=${MAJOR} -t jtreg .
   docker run jtreg exec java --version | grep -q "${VERSION}"
-  docker run exec debian/tests/write-problems.sh debian/tests/exclude.txt test/jdk
   docker run jtreg exec /usr/share/jtreg/bin/jtreg \
     -jdk:/usr/lib/jvm/java-${MAJOR}-openjdk-$ARCH \
     -agentvm -w:/tmp/JTwork -r:/tmp/JTreport \
-    -exclude:debian/tests/exclude.txt -k:!stress :tier1\
+    -exclude:debian/tests/exclude.txt -k:!stress\
     test/jdk/java/awt test/jdk/javax/swing
