@@ -1,9 +1,31 @@
 summary: validate jdk tests
 
 restore: |
+  sudo rm -rf ./release
+  sudo rm -rf ./openjdk-${MAJOR}*
   docker image rm -f jtreg
+  sudo apt-get remove --yes jtreg8 dpkg-dev
+  sudo sed -i '/^Types:/ s/[[:space:]]*deb-src//' /etc/apt/sources.list.d/ubuntu.sources
+
 execute: |
-  docker build -t jtreg .
+  # Allow getting sources for running "jtreg" tests
+  sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+
+  # Ensure that we have our contents to be copied
+  sudo apt-get update && sudo apt-get install --yes jtreg8 dpkg-dev
+  sudo apt-get source -d openjdk-${MAJOR} && dpkg-source -x openjdk-${MAJOR}_*.dsc ./openjdk-${MAJOR}
+
+  # Copy across our contents to be used
+  mkdir -p release/usr/share
+  cp -av /usr/share/java release/usr/share
+  cp -av /usr/share/jtreg release/usr/share
+
+  # Actually build the docker image to be used and execute
+  docker build --build-arg MAJOR=${MAJOR} -t jtreg .
   docker run jtreg exec java --version | grep -q "${VERSION}"
-  docker run jtreg exec sh -c "cd /openjdk/src && jtreg -agentvm -w:/tmp/JTwork -r:/tmp/JTreport test/jdk/java/awt test/jdk/javax/swing"
-  docker image rm -f jtreg
+  docker run exec debian/tests/write-problems.sh debian/tests/exclude.txt test/jdk
+  docker run jtreg exec /usr/share/jtreg/bin/jtreg \
+    -jdk:/usr/lib/jvm/java-${MAJOR}-openjdk-$ARCH \
+    -agentvm -w:/tmp/JTwork -r:/tmp/JTreport \
+    -exclude:debian/tests/exclude.txt -k:!stress :tier1\
+    test/jdk/java/awt test/jdk/javax/swing

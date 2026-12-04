@@ -12,6 +12,8 @@ suites:
     environment:
       ROCK: jdk:latest
       VERSION: 17.0
+      ARCH: $(dpkg --print-architecture)
+      MAJOR: ${VERSION%%.*}
     summary: General integration tests
 
     prepare: |
@@ -26,10 +28,10 @@ suites:
       sudo apt remove --yes retry
 
       # Load the rock into docker
-      sudo rockcraft.skopeo --insecure-policy copy "oci-archive:$CRAFT_ARTIFACT" docker-daemon:jdk:latest
+      sudo rockcraft.skopeo --insecure-policy copy "oci-archive:$CRAFT_ARTIFACT" docker-daemon:$ROCK
 
     restore: |
-      docker image rm --force jdk:latest
+      docker image rm --force $ROCK
 
 exclude:
   - .git
