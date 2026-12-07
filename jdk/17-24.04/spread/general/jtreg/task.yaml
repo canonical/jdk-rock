@@ -1,0 +1,51 @@
+summary: validate jdk tests
+
+restore: |
+  sudo rm -rf ./release
+  sudo rm -rf ./openjdk-${MAJOR}*
+  sudo rm -rf JTwork JTreport
+  docker image rm -f jtreg
+  sudo apt-get remove --yes jtreg7 dpkg-dev
+  sudo sed -i '/^Types:/ s/[[:space:]]*deb-src//' /etc/apt/sources.list.d/ubuntu.sources
+
+execute: |
+  # Allow getting sources for running "jtreg" tests
+  sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+
+  # Ensure that we have our contents to be copied
+  sudo apt-get update && sudo apt-get install --yes --no-install-recommends jtreg7 dpkg-dev
+  sudo apt-get source -d openjdk-${MAJOR} && dpkg-source -x openjdk-${MAJOR}_*.dsc ./openjdk-${MAJOR}
+
+  # Copy across our contents to be used
+  mkdir -p release/usr/share
+  cp -av /usr/share/java release/usr/share
+  cp -av /usr/share/jtreg release/usr/share
+
+  # Generate the problems list to be used
+  (cd openjdk-${MAJOR} && bash debian/tests/write-problems.sh debian/tests/exclude.txt test/jdk)
+
+  # Build the image containing jtreg and its dependencies
+  docker build --build-arg MAJOR=${MAJOR} -t jtreg .
+  docker run --rm jtreg exec java --version | grep -q "${VERSION}"
+
+  # Start with clean host-persistent work/report directories
+  sudo rm -rf JTwork JTreport
+  mkdir -p JTwork JTreport
+
+  # Run the mounted OpenJDK source tree and write to mounted locations
+  docker run --rm \
+    -v "$(pwd)/JTwork:/tmp/JTwork" \
+    -v "$(pwd)/JTreport:/tmp/JTreport" \
+    -v "$(pwd)/openjdk-${MAJOR}:/root:ro" \
+    jtreg exec /usr/share/jtreg/bin/jtreg \
+      -jdk:/usr/lib/jvm/java-${MAJOR}-openjdk-$ARCH \
+      -agentvm -w:/tmp/JTwork -r:/tmp/JTreport \
+      -exclude:debian/tests/exclude.txt -k:!stress \
+      test/jdk/java/awt/image/BufferedImage/GetPropertyNames.java
+
+  # Validate the report produced
+  test -s JTreport/text/summary.txt
+  if grep -Eq ' (Failed|Error)\.' JTreport/text/summary.txt; then
+    echo "jtreg reported failed or erroneous tests" >&2
+    exit 1
+  fi

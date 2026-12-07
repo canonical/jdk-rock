@@ -30,12 +30,12 @@ check-setup:
 .PHONY: test-all
 test-all:
 	@echo "Testing all rocks..."
-	@find ./ -type f -name "spread.yaml" | while read spread_file; do \
+	@while IFS= read -r -u 3 spread_file; do \
 		rock_dir=$$(dirname $$spread_file); \
 		echo "Testing $$rock_dir..."; \
 		pushd $$rock_dir > /dev/null; \
 		rockcraft test; \
-		rm .spread-reuse*; \
+		rm -f .spread-reuse*; \
 		rm -rf .craft-spread*; \
 		popd > /dev/null; \
-	done
+	done 3< <(find ./ -type f -name "spread.yaml")
